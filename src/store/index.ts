@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
+import type { DocFormat } from "../utils/json.ts";
 
 /** 撤销栈的最大长度 */
 const MAX_HISTORY = 200;
@@ -7,6 +8,8 @@ const MAX_HISTORY = 200;
 export default defineStore("index", () => {
   const path = ref<string>("");
   const name = ref<string>("");
+  /** 当前文档格式，决定解析、序列化与保存方式 */
+  const format = ref<DocFormat>("json");
   /** 当前编辑中的文本，是三个编辑器共同的数据源 */
   const content = ref<string>("");
   /** 最近一次保存到磁盘的文本，用来计算 dirty */
@@ -26,10 +29,11 @@ export default defineStore("index", () => {
     historyIndex.value = 0;
   }
 
-  /** 打开一个 JSON 文件，交由编辑器视图使用 */
-  function openFile(filePath: string, fileName: string, text: string) {
+  /** 打开一个 JSON / JSONL 文件，交由编辑器视图使用 */
+  function openFile(filePath: string, fileName: string, text: string, docFormat: DocFormat = "json") {
     path.value = filePath;
     name.value = fileName;
+    format.value = docFormat;
     content.value = text;
     savedContent.value = text;
     resetHistory(text);
@@ -38,6 +42,7 @@ export default defineStore("index", () => {
   function closeFile() {
     path.value = "";
     name.value = "";
+    format.value = "json";
     content.value = "";
     savedContent.value = "";
     resetHistory("");
@@ -73,6 +78,7 @@ export default defineStore("index", () => {
   return {
     path,
     name,
+    format,
     content,
     savedContent,
     history,

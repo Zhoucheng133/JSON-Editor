@@ -231,7 +231,7 @@
     <input
       ref="fileInput"
       type="file"
-      accept=".json,application/json"
+      accept=".json,.jsonl,.ndjson,application/json,application/x-ndjson"
       class="hidden"
       @change="onInputChange"
     />
@@ -279,6 +279,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n';
 import useStore from '../store/index.ts';
 import { setLocale, type Locale } from '../i18n';
+import {
+  detectFormat,
+  formatFromFileName,
+  parseDocument,
+  type DocFormat,
+} from '../utils/json.ts';
 
 const store = useStore();
 const { t, locale } = useI18n();
@@ -291,6 +297,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 type JsonSummary =
   | { kind: 'array'; count: number }
   | { kind: 'object'; count: number }
+  | { kind: 'jsonl'; count: number }
   | { kind: 'string' }
   | { kind: 'value'; valueType: string };
 
@@ -299,6 +306,7 @@ type PickedFile = {
   name: string;
   size: number;
   content: string;
+  format: DocFormat;
   summary: JsonSummary;
 };
 
@@ -390,9 +398,13 @@ watch(langMenuOpen, (value) => {
 });
 
 const prettyPreview = computed(() => {
-  if (!picked.value) return '';
+  const pickedFile = picked.value;
+  if (!pickedFile) return '';
+  if (pickedFile.format === 'jsonl') {
+    return pickedFile.content.replace(/^\uFEFF/, '').split(/\r?\n/).slice(0, 14).join('\n');
+  }
   try {
-    return JSON.stringify(JSON.parse(picked.value.content), null, 2).split('\n').slice(0, 14).join('\n');
+    return JSON.stringify(JSON.parse(pickedFile.content), null, 2).split('\n').slice(0, 14).join('\n');
   } catch {
     return '';
   }
@@ -408,7 +420,10 @@ function baseName(path: string) {
   return path.split(/[\\/]/).pop() || path;
 }
 
-function summarise(value: unknown): JsonSummary {
+function summarise(value: unknown, format: DocFormat): JsonSummary {
+  if (format === 'jsonl' && Array.isArray(value)) {
+    return { kind: 'jsonl', count: value.length };
+  }
   if (Array.isArray(value)) {
     return { kind: 'array', count: value.length };
   }
@@ -422,6 +437,7 @@ function summarise(value: unknown): JsonSummary {
 }
 
 function summaryLabel(summary: JsonSummary): string {
+  if (summary.kind === 'jsonl') return t('add.summary.jsonl', { count: summary.count });
   if (summary.kind === 'array') return t('add.summary.array', { count: summary.count });
   if (summary.kind === 'object') return t('add.summary.object', { count: summary.count });
   if (summary.kind === 'string') return t('add.summary.string');
@@ -446,7 +462,8 @@ function resetPicked() {
 
 /** 校验内容并进入待确认状态 */
 async function acceptText(name: string, size: number, content: string, path = name) {
-  if (!/\.json$/i.test(name)) {
+  const fromName = formatFromFileName(name);
+  if (!fromName) {
     setError(t('add.error.onlyJson'));
     return;
   }
@@ -461,24 +478,32 @@ async function acceptText(name: string, size: number, content: string, path = na
     return;
   }
 
-  try {
-    const parsed = JSON.parse(raw);
-    picked.value = {
-      path,
-      name,
-      size: new Blob([content]).size,
-      content,
-      summary: summarise(parsed),
-    };
-    clearError();
-  } catch (e) {
-    setError(t('add.error.invalidJson', { message: (e as Error).message }));
+  // .jsonl / .ndjson 按文件名确定格式；.json 若内容为多行 JSON，则自动识别为 JSONL
+  const format = fromName === 'jsonl' ? 'jsonl' : detectFormat(content) ?? 'json';
+  const parsed = parseDocument(content, format);
+  if (!parsed.ok) {
+    setError(
+      t(format === 'jsonl' ? 'add.error.invalidJsonl' : 'add.error.invalidJson', {
+        message: parsed.error,
+      }),
+    );
+    return;
   }
+
+  picked.value = {
+    path,
+    name,
+    size: new Blob([content]).size,
+    content,
+    format,
+    summary: summarise(parsed.value, format),
+  };
+  clearError();
 }
 
 /** 通过 Tauri 读取本地文件 */
 async function loadFromPath(path: string) {
-  if (!/\.json$/i.test(path)) {
+  if (!formatFromFileName(path)) {
     setError(t('add.error.onlyJson'));
     return;
   }
@@ -498,7 +523,7 @@ async function loadFromPath(path: string) {
 
 /** 浏览器环境：通过 File API 读取 */
 async function handleBrowserFile(file: File) {
-  if (!/\.json$/i.test(file.name)) {
+  if (!formatFromFileName(file.name)) {
     setError(t('add.error.onlyJson'));
     return;
   }
@@ -529,7 +554,7 @@ async function pickFile() {
       const selected = await open({
         multiple: false,
         directory: false,
-        filters: [{ name: t('add.dialog.jsonFiles'), extensions: ['json'] }],
+        filters: [{ name: t('add.dialog.jsonFiles'), extensions: ['json', 'jsonl', 'ndjson'] }],
       });
       if (typeof selected === 'string') {
         await loadFromPath(selected);
@@ -586,7 +611,12 @@ function onDrop(e: DragEvent) {
 
 function startEditing() {
   if (!picked.value) return;
-  store.openFile(picked.value.path, picked.value.name, picked.value.content);
+  store.openFile(
+    picked.value.path,
+    picked.value.name,
+    picked.value.content,
+    picked.value.format,
+  );
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -615,7 +645,7 @@ onMounted(async () => {
         isDragging.value = false;
       } else if (payload.type === 'drop') {
         isDragging.value = false;
-        const target = payload.paths.find((p) => /\.json$/i.test(p));
+        const target = payload.paths.find((p) => formatFromFileName(p));
         if (target) {
           loadFromPath(target);
         } else if (payload.paths.length > 0) {

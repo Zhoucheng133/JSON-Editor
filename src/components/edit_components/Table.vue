@@ -337,8 +337,8 @@ import {
   convertValue,
   jsonType,
   JSON_ERROR_EMPTY,
-  parseJson,
-  stringifyJson,
+  parseDocument,
+  stringifyDocument,
   TYPE_OPTIONS,
   uniqueKey,
   type JsonPath,
@@ -367,7 +367,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useStore();
-const { content } = storeToRefs(store);
+const { format, content } = storeToRefs(store);
 
 const vFocus = {
   mounted: (el: HTMLElement) => {
@@ -376,7 +376,7 @@ const vFocus = {
   },
 };
 
-const parsed = computed(() => parseJson(content.value));
+const parsed = computed(() => parseDocument(content.value, format.value));
 
 type RowRef =
   | { kind: 'record'; index: number }
@@ -453,7 +453,7 @@ function withRoot(mutator: (root: any) => void) {
   if (!parsed.value.ok) return;
   const root = cloneJson(parsed.value.value);
   mutator(root);
-  store.commit(stringifyJson(root));
+  store.commit(stringifyDocument(root, format.value));
 }
 
 function cellType(value: unknown): JsonType | 'undefined' {

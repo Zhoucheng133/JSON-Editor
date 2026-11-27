@@ -19,6 +19,13 @@
           {{ name || t('common.untitled') }}
         </span>
         <span
+          v-if="docFormat === 'jsonl'"
+          class="shrink-0 rounded border border-slate-200 px-1 py-px font-mono text-[9px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400"
+          :title="t('edit.jsonlBadge')"
+        >
+          JSONL
+        </span>
+        <span
           v-if="dirty"
           class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
           :title="t('edit.unsaved')"
@@ -223,13 +230,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import useStore from '../store/index.ts';
-import { JSON_ERROR_EMPTY, parseJson, stringifyJson, type JsonPath } from '../utils/json.ts';
+import {
+  JSON_ERROR_EMPTY,
+  parseDocument,
+  stringifyDocument,
+  type JsonPath,
+} from '../utils/json.ts';
 import Tree from './edit_components/Tree.vue';
 import Table from './edit_components/Table.vue';
 import Raw from './edit_components/Raw.vue';
 
 const store = useStore();
-const { path, name, content, dirty, canUndo, canRedo } = storeToRefs(store);
+const { path, name, format: docFormat, content, dirty, canUndo, canRedo } = storeToRefs(store);
 const { commit, undo, redo, markSaved, closeFile } = store;
 const { t } = useI18n();
 
@@ -319,15 +331,20 @@ function formatParseError(error: string) {
 }
 
 async function save() {
-  const parsed = parseJson(content.value);
+  const parsed = parseDocument(content.value, docFormat.value);
   if (!parsed.ok) {
     toast(t('edit.toast.saveInvalid', { error: formatParseError(parsed.error) }), 'error');
     return;
   }
 
   if (!isTauri) {
-    const fileName = name.value || 'data.json';
-    const blob = new Blob([content.value], { type: 'application/json;charset=utf-8' });
+    const fileName = name.value || (docFormat.value === 'jsonl' ? 'data.jsonl' : 'data.json');
+    const blob = new Blob([content.value], {
+      type:
+        docFormat.value === 'jsonl'
+          ? 'application/x-ndjson;charset=utf-8'
+          : 'application/json;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -346,7 +363,11 @@ async function save() {
   saving.value = true;
   try {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('save_json_file', { path: path.value, content: content.value });
+    await invoke('save_json_file', {
+      path: path.value,
+      content: content.value,
+      format: docFormat.value,
+    });
     markSaved();
     toast(t('edit.toast.saved', { name: name.value }));
   } catch (error) {
@@ -357,12 +378,12 @@ async function save() {
 }
 
 function format() {
-  const parsed = parseJson(content.value);
+  const parsed = parseDocument(content.value, docFormat.value);
   if (!parsed.ok) {
     toast(t('edit.toast.formatInvalid', { error: formatParseError(parsed.error) }), 'error');
     return;
   }
-  const next = stringifyJson(parsed.value);
+  const next = stringifyDocument(parsed.value, docFormat.value);
   if (next === content.value) {
     toast(t('edit.toast.alreadyFormatted'), 'info');
     return;

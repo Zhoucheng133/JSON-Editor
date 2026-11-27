@@ -16,6 +16,28 @@ export function jsonType(value: unknown): JsonType {
 
 export type ParseResult = { ok: true; value: unknown } | { ok: false; error: string };
 
+/** 文档格式：普通 JSON 或每行一条 JSON 的 JSONL（也叫 NDJSON） */
+export type DocFormat = "json" | "jsonl";
+
+export const JSONL_EXTENSIONS = ["jsonl", "ndjson"];
+
+/** 根据文件名判断文档格式；不认识的后缀返回 null */
+export function formatFromFileName(fileName: string): DocFormat | null {
+  const base = fileName.split(/[\\/]/).pop() ?? fileName;
+  const ext = base.split(".").pop()?.toLowerCase();
+  if (!ext) return null;
+  if (JSONL_EXTENSIONS.includes(ext)) return "jsonl";
+  if (ext === "json") return "json";
+  return null;
+}
+
+/** JSON 文件本身是 JSONL 的一个特例（单行），因此可作为兜底格式 */
+export function detectFormat(text: string): DocFormat | null {
+  if (parseJson(text).ok) return "json";
+  if (parseJsonl(text).ok) return "jsonl";
+  return null;
+}
+
 export function parseJson(text: string): ParseResult {
   const raw = text.replace(/^\uFEFF/, "").trim();
   if (!raw) return { ok: false, error: JSON_ERROR_EMPTY };
@@ -26,8 +48,39 @@ export function parseJson(text: string): ParseResult {
   }
 }
 
+/** 按行解析 JSONL；空行会被忽略，错误信息保留原始行号 */
+export function parseJsonl(text: string): ParseResult {
+  const raw = text.replace(/^\uFEFF/, "");
+  if (!raw.trim()) return { ok: false, error: JSON_ERROR_EMPTY };
+
+  const values: unknown[] = [];
+  const lines = raw.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    try {
+      values.push(JSON.parse(line));
+    } catch (error) {
+      return { ok: false, error: `Line ${i + 1}: ${(error as Error).message}` };
+    }
+  }
+  return { ok: true, value: values };
+}
+
+export function parseDocument(text: string, format: DocFormat): ParseResult {
+  return format === "jsonl" ? parseJsonl(text) : parseJson(text);
+}
+
 export function stringifyJson(value: unknown): string {
   return JSON.stringify(value, null, 2);
+}
+
+/** JSONL 每行一条紧凑 JSON；非数组根节点按单条记录处理 */
+export function stringifyDocument(value: unknown, format: DocFormat): string {
+  if (format === "json") return stringifyJson(value);
+  const items = Array.isArray(value) ? value : [value];
+  const lines = items.map((item) => JSON.stringify(item === undefined ? null : item));
+  return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
 
 export function cloneJson<T>(value: T): T {

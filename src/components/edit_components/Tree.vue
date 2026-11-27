@@ -200,9 +200,9 @@ import {
   jsonType,
   JSON_ERROR_EMPTY,
   parentOf,
-  parseJson,
+  parseDocument,
   pathKey,
-  stringifyJson,
+  stringifyDocument,
   TYPE_OPTIONS,
   type JsonPath,
   type JsonType,
@@ -230,7 +230,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useStore();
-const { content } = storeToRefs(store);
+const { format, content } = storeToRefs(store);
 
 const vFocus = {
   mounted: (el: HTMLElement) => {
@@ -240,7 +240,7 @@ const vFocus = {
   },
 };
 
-const parsed = computed(() => parseJson(content.value));
+const parsed = computed(() => parseDocument(content.value, format.value));
 const collapsed = ref<Set<string>>(new Set());
 
 type Row = {
@@ -453,7 +453,7 @@ function setEditType(type: JsonType) {
     const next = convertValue(editValue.value, type);
     cancelEdit();
     if (path.length === 0) {
-      store.commit(stringifyJson(next));
+      store.commit(stringifyDocument(next, format.value));
       return;
     }
     withRoot((root) => {
@@ -476,7 +476,7 @@ function withRoot(mutator: (root: any) => void) {
   if (!parsed.value.ok) return;
   const root = cloneJson(parsed.value.value);
   mutator(root);
-  store.commit(stringifyJson(root));
+  store.commit(stringifyDocument(root, format.value));
 }
 
 function expand(path: JsonPath) {
@@ -517,7 +517,7 @@ function commitValue() {
   cancelEdit();
 
   if (path.length === 0) {
-    store.commit(stringifyJson(value));
+    store.commit(stringifyDocument(value, format.value));
     return;
   }
   withRoot((root) => {

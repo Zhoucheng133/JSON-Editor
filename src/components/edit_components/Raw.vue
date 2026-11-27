@@ -22,7 +22,7 @@
           spellcheck="false"
           wrap="off"
           class="relative h-full w-full resize-none bg-transparent p-3 font-mono text-[13px] leading-6 text-transparent caret-slate-800 outline-none selection:bg-amber-300/40 placeholder:text-slate-300 dark:caret-slate-100 dark:placeholder:text-slate-600 dark:selection:bg-amber-400/30"
-          :placeholder="t('raw.placeholder')"
+          :placeholder="placeholder"
           @input="scheduleCommit"
           @blur="flush"
           @scroll="syncScroll"
@@ -39,7 +39,7 @@
         class="fa-solid text-[10px]"
         :class="status.ok ? 'fa-circle-check text-amber-500' : 'fa-triangle-exclamation'"
       ></i>
-      <span v-if="status.ok">{{ t('raw.valid', { lines: lineCount }) }}</span>
+      <span v-if="status.ok">{{ statusLabel }}</span>
       <span v-else class="truncate" :title="displayError">{{ displayError }}</span>
     </div>
   </div>
@@ -50,7 +50,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import useStore from '../../store/index.ts';
-import { highlightJson, JSON_ERROR_EMPTY, parseJson } from '../../utils/json.ts';
+import { highlightJson, JSON_ERROR_EMPTY, parseDocument } from '../../utils/json.ts';
 import { findMatches } from '../../utils/search.ts';
 
 const { t } = useI18n();
@@ -60,15 +60,28 @@ const props = defineProps<{ search?: { query: string; index: number } | null }>(
 const emit = defineEmits<{ (e: 'search-count', count: number): void }>();
 
 const store = useStore();
-const { content } = storeToRefs(store);
+const { format, content } = storeToRefs(store);
 
 const text = ref(content.value);
 const gutterEl = ref<HTMLElement | null>(null);
 const preEl = ref<HTMLElement | null>(null);
 const textareaEl = ref<HTMLTextAreaElement | null>(null);
 
-const status = computed(() => parseJson(text.value));
+const status = computed(() => parseDocument(text.value, format.value));
 const lineCount = computed(() => text.value.split('\n').length);
+const placeholder = computed(() =>
+  format.value === 'jsonl' ? t('raw.placeholderJsonl') : t('raw.placeholder'),
+);
+const statusLabel = computed(() => {
+  if (!status.value.ok) return '';
+  if (format.value === 'jsonl') {
+    return t('raw.validJsonl', {
+      count: (status.value.value as unknown[]).length,
+      lines: lineCount.value,
+    });
+  }
+  return t('raw.valid', { lines: lineCount.value });
+});
 const displayError = computed(() => {
   if (status.value.ok) return '';
   return status.value.error === JSON_ERROR_EMPTY ? t('json.empty') : status.value.error;
