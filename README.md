@@ -1,5 +1,7 @@
 # JSON Editor
 
+<img src="src-tauri/icons/icon.png" width="100px">
+
 一个基于 Tauri 2 + Vue 3 的 JSON 编辑器，同时支持桌面端和网页端。打开或拖入 `.json` 或 `.jsonl`（JSON Lines，每行一条 JSON）文件后，可以用**树状图**、**表格**和**原始文件**三种方式编辑同一份内容；在桌面端可安全保存回本地，在网页端可下载编辑后的文件。
 
 > [!NOTE]
