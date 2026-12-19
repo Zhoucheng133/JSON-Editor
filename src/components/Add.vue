@@ -193,6 +193,13 @@
           </Transition>
         </div>
 
+        <p class="mt-4 text-center text-[11px] text-slate-400 dark:text-slate-500">
+          {{ t('add.support', { size: MAX_SIZE_MB }) }}
+        </p>
+        <p v-if="!isTauri" class="mt-1 text-center text-[11px] text-slate-400 dark:text-slate-500">
+          {{ t('add.privacy') }}
+        </p>
+
         <!-- 文件历史记录 -->
         <Transition name="fade-slide">
           <section
@@ -268,13 +275,6 @@
             </button>
           </div>
         </Transition>
-
-        <p class="mt-4 text-center text-[11px] text-slate-400 dark:text-slate-500">
-          {{ t('add.support', { size: MAX_SIZE_MB }) }}
-        </p>
-        <p v-if="!isTauri" class="mt-1 text-center text-[11px] text-slate-400 dark:text-slate-500">
-          {{ t('add.privacy') }}
-        </p>
       </section>
     </main>
 
