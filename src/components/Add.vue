@@ -186,6 +186,64 @@
           </div>
         </Transition>
 
+        <!-- 文件历史记录 -->
+        <Transition name="fade-slide">
+          <section
+            v-if="isTauri && recentFiles.length > 0"
+            data-tauri-drag-region="false"
+            class="mt-3 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-900/60"
+          >
+            <div
+              class="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 dark:border-slate-800"
+            >
+              <div
+                class="flex items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-300"
+              >
+                <i class="fa-solid fa-clock-rotate-left text-xs text-slate-400 dark:text-slate-500"></i>
+                {{ t('add.history.title') }}
+              </div>
+              <button
+                type="button"
+                class="cursor-pointer rounded-md px-2 py-1 text-[12px] text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                @click="clearRecent"
+              >
+                {{ t('add.history.clear') }}
+              </button>
+            </div>
+            <ul class="max-h-56 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+              <li v-for="item in recentFiles" :key="item.path" class="group flex items-center">
+                <button
+                  type="button"
+                  class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  :title="item.path"
+                  @click="openRecent(item.path)"
+                >
+                  <i
+                    class="fa-solid fa-file-code shrink-0 text-xs text-slate-400 dark:text-slate-500"
+                  ></i>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-[13px] text-slate-700 dark:text-slate-300">
+                      {{ item.name }}
+                    </span>
+                    <span class="block truncate text-[11px] text-slate-400 dark:text-slate-500">
+                      {{ formatTime(item.openedAt) }}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="mr-3 shrink-0 cursor-pointer rounded-md p-1.5 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-slate-100 hover:text-slate-500 dark:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                  :aria-label="t('add.history.remove')"
+                  :title="t('add.history.remove')"
+                  @click="removeRecent(item.path)"
+                >
+                  <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+              </li>
+            </ul>
+          </section>
+        </Transition>
+
         <Transition name="fade-slide">
           <div
             v-if="error"
@@ -285,6 +343,13 @@ import {
   parseDocument,
   type DocFormat,
 } from '../utils/json.ts';
+import {
+  clearRecentFiles,
+  loadRecentFiles,
+  recordRecentFile,
+  removeRecentFile,
+  type RecentFile,
+} from '../utils/fileHistory.ts';
 
 const store = useStore();
 const { t, locale } = useI18n();
@@ -315,6 +380,7 @@ const picked = ref<PickedFile | null>(null);
 const isDragging = ref(false);
 const loading = ref(false);
 const error = ref('');
+const recentFiles = ref<RecentFile[]>([]);
 
 const shortcutLabel = isMac ? '⌘ O' : 'Ctrl O';
 
@@ -414,6 +480,34 @@ function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** 把打开时间戳格式化为本地化的日期时间 */
+function formatTime(timestamp: number) {
+  try {
+    return new Intl.DateTimeFormat(locale.value, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(timestamp);
+  } catch {
+    return new Date(timestamp).toLocaleString();
+  }
+}
+
+/** 打开一条历史记录 */
+function openRecent(path: string) {
+  loadFromPath(path);
+}
+
+function removeRecent(path: string) {
+  recentFiles.value = removeRecentFile(path);
+}
+
+function clearRecent() {
+  recentFiles.value = clearRecentFiles();
 }
 
 function baseName(path: string) {
@@ -611,6 +705,15 @@ function onDrop(e: DragEvent) {
 
 function startEditing() {
   if (!picked.value) return;
+  // 仅在 Tauri（真实文件系统路径）环境下记录历史，浏览器模式无法凭路径重新打开
+  if (isTauri) {
+    recentFiles.value = recordRecentFile({
+      path: picked.value.path,
+      name: picked.value.name,
+      openedAt: Date.now(),
+      format: picked.value.format,
+    });
+  }
   store.openFile(
     picked.value.path,
     picked.value.name,
@@ -632,6 +735,7 @@ function onKeydown(e: KeyboardEvent) {
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown);
+  recentFiles.value = loadRecentFiles();
 
   if (!isTauri) return;
 

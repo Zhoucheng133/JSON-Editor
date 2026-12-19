@@ -25,6 +25,11 @@ const messages = {
       browseLocal: 'browse a local file',
       quickOpen: 'Quick open',
       closeNotice: 'Dismiss notice',
+      history: {
+        title: 'Recently opened',
+        clear: 'Clear history',
+        remove: 'Remove from history',
+      },
       support: 'Supports .json and .jsonl files · Max {size} MB per file',
       privacy: 'This website does not store any files you upload',
       summary: {
@@ -185,6 +190,11 @@ const messages = {
       browseLocal: '点击浏览本地文件',
       quickOpen: '快速打开',
       closeNotice: '关闭提示',
+      history: {
+        title: '最近打开',
+        clear: '清空历史',
+        remove: '从历史记录中移除',
+      },
       support: '支持 .json 和 .jsonl 文件 · 单文件最大 {size} MB',
       privacy: '本网站不会存储你上传的任何文件',
       summary: {
