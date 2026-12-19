@@ -35,156 +35,163 @@
       </button>
     </div>
 
-    <main class="relative z-10 flex flex-1 items-center justify-center px-6 pb-10">
-      <section class="w-full max-w-140">
-        <div class="mb-7 text-center">
-          <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{{ t('add.title') }}</h1>
-          <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t('add.subtitle') }}</p>
-        </div>
-
-        <Transition name="fade-slide" mode="out-in">
-          <!-- 已选择文件 -->
-          <div
-            v-if="picked"
-            key="preview"
-            data-tauri-drag-region="false"
-            class="pop-in rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/30"
-          >
-            <div class="flex items-start gap-3">
-              <div
-                class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/20"
-              >
-                <i class="fa-solid fa-file-code"></i>
-              </div>
-              <div class="min-w-0 flex-1 pt-0.5">
-                <p class="truncate text-sm font-medium text-slate-900 dark:text-slate-100" :title="picked.path">
-                  {{ picked.name }}
-                </p>
-                <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>{{ formatSize(picked.size) }}</span>
-                  <span class="h-0.5 w-0.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>
-                  <span>{{ summaryLabel(picked.summary) }}</span>
-                </p>
-              </div>
-              <span
-                class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
-              >
-                <i class="fa-solid fa-circle-check"></i>
-                {{ t('add.valid') }}
-              </span>
-              <button
-                class="-mr-1 -mt-1 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
-                :aria-label="t('add.removeFile')"
-                @click.stop="resetPicked"
-              >
-                <i class="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-
-            <div class="relative mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60">
-              <div class="flex items-center gap-1.5 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
-                <span class="h-2 w-2 rounded-full bg-red-300"></span>
-                <span class="h-2 w-2 rounded-full bg-amber-300"></span>
-                <span class="h-2 w-2 rounded-full bg-emerald-300"></span>
-                <span class="ml-2 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                  {{ picked.path }}
-                </span>
-              </div>
-              <pre
-                class="max-h-40 overflow-hidden p-3 font-mono text-[11px] leading-5 text-slate-600 dark:text-slate-300"
-              ><code>{{ prettyPreview }}</code></pre>
-              <div
-                class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-white to-transparent dark:from-slate-950"
-              ></div>
-            </div>
-
-            <div class="mt-4 flex gap-2">
-              <button
-                class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-amber-400 to-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-amber-500/20 transition hover:brightness-105 active:scale-[0.99]"
-                @click="startEditing"
-              >
-                {{ t('add.startEditing') }}
-                <i class="fa-solid fa-arrow-right text-xs"></i>
-              </button>
-              <button
-                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
-                @click="pickFile"
-              >
-                <i class="fa-solid fa-rotate-right text-xs"></i>
-                {{ t('add.changeFile') }}
-              </button>
-            </div>
+    <main
+      ref="mainRef"
+      class="relative z-10 flex-1 overflow-y-auto px-6 pb-10"
+      :style="{ paddingTop: `${heroPaddingTop}px` }"
+    >
+      <section class="mx-auto w-full max-w-140">
+        <!-- 标题 + 副标题 + 拖拽区域：整体在窗口内垂直居中，高度由脚本测量 -->
+        <div ref="heroRef">
+          <div class="mb-7 text-center">
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{{ t('add.title') }}</h1>
+            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ t('add.subtitle') }}</p>
           </div>
 
-          <!-- 拖拽上传区 -->
-          <div
-            v-else
-            key="dropzone"
-            data-tauri-drag-region="false"
-            role="button"
-            tabindex="0"
-            class="group relative flex min-h-75 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed px-8 py-10 text-center outline-none transition-all duration-300 focus-visible:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-400/20"
-            :class="[
-              isDragging
-                ? 'scale-[1.01] border-amber-400 bg-amber-50/70 shadow-[0_20px_60px_-25px_rgba(245,158,11,0.45)] dark:border-amber-500/70 dark:bg-amber-500/10'
-                : 'border-slate-300 bg-white/70 hover:border-amber-300 hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-amber-500/60 dark:hover:bg-slate-900',
-              loading ? 'cursor-wait' : '',
-            ]"
-            @click="pickFile"
-            @keydown.enter.prevent="pickFile"
-            @keydown.space.prevent="pickFile"
-            @dragenter="onDragEnter"
-            @dragover="onDragOver"
-            @dragleave="onDragLeave"
-            @drop="onDrop"
-          >
+          <Transition name="fade-slide" mode="out-in">
+            <!-- 已选择文件 -->
             <div
-              class="pointer-events-none absolute inset-x-10 top-0 h-px bg-linear-to-r from-transparent via-slate-200 to-transparent dark:via-slate-800"
-            ></div>
+              v-if="picked"
+              key="preview"
+              data-tauri-drag-region="false"
+              class="pop-in rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/30"
+            >
+              <div class="flex items-start gap-3">
+                <div
+                  class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/20"
+                >
+                  <i class="fa-solid fa-file-code"></i>
+                </div>
+                <div class="min-w-0 flex-1 pt-0.5">
+                  <p class="truncate text-sm font-medium text-slate-900 dark:text-slate-100" :title="picked.path">
+                    {{ picked.name }}
+                  </p>
+                  <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>{{ formatSize(picked.size) }}</span>
+                    <span class="h-0.5 w-0.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+                    <span>{{ summaryLabel(picked.summary) }}</span>
+                  </p>
+                </div>
+                <span
+                  class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                >
+                  <i class="fa-solid fa-circle-check"></i>
+                  {{ t('add.valid') }}
+                </span>
+                <button
+                  class="-mr-1 -mt-1 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                  :aria-label="t('add.removeFile')"
+                  @click.stop="resetPicked"
+                >
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
 
+              <div class="relative mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60">
+                <div class="flex items-center gap-1.5 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+                  <span class="h-2 w-2 rounded-full bg-red-300"></span>
+                  <span class="h-2 w-2 rounded-full bg-amber-300"></span>
+                  <span class="h-2 w-2 rounded-full bg-emerald-300"></span>
+                  <span class="ml-2 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                    {{ picked.path }}
+                  </span>
+                </div>
+                <pre
+                  class="max-h-40 overflow-hidden p-3 font-mono text-[11px] leading-5 text-slate-600 dark:text-slate-300"
+                ><code>{{ prettyPreview }}</code></pre>
+                <div
+                  class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-white to-transparent dark:from-slate-950"
+                ></div>
+              </div>
+
+              <div class="mt-4 flex gap-2">
+                <button
+                  class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-amber-400 to-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-amber-500/20 transition hover:brightness-105 active:scale-[0.99]"
+                  @click="startEditing"
+                >
+                  {{ t('add.startEditing') }}
+                  <i class="fa-solid fa-arrow-right text-xs"></i>
+                </button>
+                <button
+                  class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                  @click="pickFile"
+                >
+                  <i class="fa-solid fa-rotate-right text-xs"></i>
+                  {{ t('add.changeFile') }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 拖拽上传区 -->
             <div
-              class="relative mb-5 grid h-18.5 w-18.5 place-items-center rounded-2xl border border-slate-200 bg-white shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-900"
-              :class="isDragging ? 'scale-105 border-amber-300' : ''"
+              v-else
+              key="dropzone"
+              data-tauri-drag-region="false"
+              role="button"
+              tabindex="0"
+              class="group relative flex min-h-75 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed px-8 py-10 text-center outline-none transition-all duration-300 focus-visible:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-400/20"
+              :class="[
+                isDragging
+                  ? 'scale-[1.01] border-amber-400 bg-amber-50/70 shadow-[0_20px_60px_-25px_rgba(245,158,11,0.45)] dark:border-amber-500/70 dark:bg-amber-500/10'
+                  : 'border-slate-300 bg-white/70 hover:border-amber-300 hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-amber-500/60 dark:hover:bg-slate-900',
+                loading ? 'cursor-wait' : '',
+              ]"
+              @click="pickFile"
+              @keydown.enter.prevent="pickFile"
+              @keydown.space.prevent="pickFile"
+              @dragenter="onDragEnter"
+              @dragover="onDragOver"
+              @dragleave="onDragLeave"
+              @drop="onDrop"
             >
               <div
-                v-if="isDragging"
-                class="absolute inset-0 animate-ping rounded-2xl bg-amber-400/10"
+                class="pointer-events-none absolute inset-x-10 top-0 h-px bg-linear-to-r from-transparent via-slate-200 to-transparent dark:via-slate-800"
               ></div>
-              <i
-                v-if="loading"
-                class="fa-solid fa-spinner animate-spin text-2xl text-amber-500"
-              ></i>
-              <i
-                v-else-if="isDragging"
-                class="fa-solid fa-file-arrow-down relative text-2xl text-amber-500"
-              ></i>
-              <i
-                v-else
-                class="fa-solid fa-cloud-arrow-up text-2xl text-slate-400 transition-colors group-hover:text-amber-500 dark:text-slate-500"
-              ></i>
-            </div>
 
-            <p class="text-[15px] font-medium text-slate-800 dark:text-slate-200">
-              {{ loading ? t('add.reading') : isDragging ? t('add.dropToAdd') : t('add.dragHere') }}
-            </p>
-            <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <template v-if="loading">{{ t('add.validating') }}</template>
-              <template v-else>
-                {{ t('add.or') }}
-                <span class="text-amber-600 underline decoration-amber-300 underline-offset-4 dark:text-amber-400 dark:decoration-amber-500/60">
-                  {{ t('add.browseLocal') }}
+              <div
+                class="relative mb-5 grid h-18.5 w-18.5 place-items-center rounded-2xl border border-slate-200 bg-white shadow-sm transition-transform duration-300 group-hover:-translate-y-0.5 dark:border-slate-700 dark:bg-slate-900"
+                :class="isDragging ? 'scale-105 border-amber-300' : ''"
+              >
+                <div
+                  v-if="isDragging"
+                  class="absolute inset-0 animate-ping rounded-2xl bg-amber-400/10"
+                ></div>
+                <i
+                  v-if="loading"
+                  class="fa-solid fa-spinner animate-spin text-2xl text-amber-500"
+                ></i>
+                <i
+                  v-else-if="isDragging"
+                  class="fa-solid fa-file-arrow-down relative text-2xl text-amber-500"
+                ></i>
+                <i
+                  v-else
+                  class="fa-solid fa-cloud-arrow-up text-2xl text-slate-400 transition-colors group-hover:text-amber-500 dark:text-slate-500"
+                ></i>
+              </div>
+
+              <p class="text-[15px] font-medium text-slate-800 dark:text-slate-200">
+                {{ loading ? t('add.reading') : isDragging ? t('add.dropToAdd') : t('add.dragHere') }}
+              </p>
+              <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <template v-if="loading">{{ t('add.validating') }}</template>
+                <template v-else>
+                  {{ t('add.or') }}
+                  <span class="text-amber-600 underline decoration-amber-300 underline-offset-4 dark:text-amber-400 dark:decoration-amber-500/60">
+                    {{ t('add.browseLocal') }}
+                  </span>
+                </template>
+              </p>
+
+              <div class="mt-6 flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+                <span class="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono dark:border-slate-700 dark:bg-slate-900">
+                  {{ shortcutLabel }}
                 </span>
-              </template>
-            </p>
-
-            <div class="mt-6 flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500">
-              <span class="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono dark:border-slate-700 dark:bg-slate-900">
-                {{ shortcutLabel }}
-              </span>
-              <span>{{ t('add.quickOpen') }}</span>
+                <span>{{ t('add.quickOpen') }}</span>
+              </div>
             </div>
-          </div>
-        </Transition>
+          </Transition>
+        </div>
 
         <!-- 文件历史记录 -->
         <Transition name="fade-slide">
@@ -210,7 +217,7 @@
                 {{ t('add.history.clear') }}
               </button>
             </div>
-            <ul class="max-h-56 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
               <li v-for="item in recentFiles" :key="item.path" class="group flex items-center">
                 <button
                   type="button"
@@ -358,6 +365,23 @@ const MAX_SIZE = 10 * 1024 * 1024;
 const MAX_SIZE_MB = MAX_SIZE / 1024 / 1024;
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+// 页面主容器（历史记录等接在后面，整体滚动）与「标题+副标题+拖拽区域」hero
+const mainRef = ref<HTMLElement | null>(null);
+const heroRef = ref<HTMLElement | null>(null);
+// hero 顶部留白 = (h - x) / 2：把标题+拖拽区域顶到整个窗口的垂直正中
+const heroPaddingTop = ref(0);
+let heroResizeObserver: ResizeObserver | null = null;
+
+function updateHeroPadding() {
+  const main = mainRef.value;
+  const hero = heroRef.value;
+  if (!main || !hero) return;
+  const h = main.clientHeight;
+  const x = hero.getBoundingClientRect().height;
+  const next = Math.max(0, Math.round((h - x) / 2));
+  if (next !== heroPaddingTop.value) heroPaddingTop.value = next;
+}
 
 type JsonSummary =
   | { kind: 'array'; count: number }
@@ -737,6 +761,15 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown);
   recentFiles.value = loadRecentFiles();
 
+  // 「标题+副标题+拖拽区域」垂直居中，列表接在后面整体滚动
+  await nextTick();
+  updateHeroPadding();
+  if (typeof ResizeObserver !== 'undefined') {
+    heroResizeObserver = new ResizeObserver(updateHeroPadding);
+    if (heroRef.value) heroResizeObserver.observe(heroRef.value);
+  }
+  window.addEventListener('resize', updateHeroPadding);
+
   if (!isTauri) return;
 
   try {
@@ -771,6 +804,11 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   disposed = true;
   window.removeEventListener('keydown', onKeydown);
+  if (heroResizeObserver) {
+    heroResizeObserver.disconnect();
+    heroResizeObserver = null;
+  }
+  window.removeEventListener('resize', updateHeroPadding);
   unlistenDragDrop?.();
   if (errorTimer) clearTimeout(errorTimer);
   document.removeEventListener('pointerdown', onLangPointerDown, true);
