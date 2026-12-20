@@ -16,6 +16,13 @@
       "
     ></div>
 
+    <!-- Windows 标题栏拖拽区域：让滚动条显示在标题栏下方 -->
+    <div
+      v-if="isTauri && !isMac"
+      data-tauri-drag-region="deep"
+      class="relative z-20 h-10 shrink-0"
+    ></div>
+
     <!-- 语言切换 -->
     <div
       data-tauri-drag-region="false"
