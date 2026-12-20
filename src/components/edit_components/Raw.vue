@@ -3,7 +3,7 @@
     <div class="relative flex min-h-0 flex-1">
       <!-- 行号 -->
       <div class="w-12 shrink-0 overflow-hidden border-r border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/70">
-        <div ref="gutterEl" class="py-3 font-mono text-[13px] leading-6 text-slate-300 select-none dark:text-slate-600">
+        <div ref="gutterEl" class="py-3 font-mono text-[13px] leading-normal text-slate-300 select-none dark:text-slate-600">
           <div v-for="n in lineCount" :key="n" class="pr-2 text-right">{{ n }}</div>
         </div>
       </div>
@@ -13,7 +13,7 @@
         <pre
           ref="preEl"
           aria-hidden="true"
-          class="pointer-events-none absolute inset-0 m-0 overflow-hidden p-3 font-mono text-[13px] leading-6 whitespace-pre"
+          class="pointer-events-none absolute inset-0 m-0 overflow-hidden p-3 font-mono text-[13px] leading-normal whitespace-pre"
         ><code v-html="highlighted"></code></pre>
 
         <textarea
@@ -21,7 +21,7 @@
           v-model="text"
           spellcheck="false"
           wrap="off"
-          class="relative h-full w-full resize-none bg-transparent p-3 font-mono text-[13px] leading-6 text-transparent caret-slate-800 outline-none selection:bg-amber-300/40 placeholder:text-slate-300 dark:caret-slate-100 dark:placeholder:text-slate-600 dark:selection:bg-amber-400/30"
+          class="relative h-full w-full resize-none bg-transparent p-3 font-mono text-[13px] leading-normal text-transparent caret-slate-800 outline-none selection:bg-amber-300/40 placeholder:text-slate-300 dark:caret-slate-100 dark:placeholder:text-slate-600 dark:selection:bg-amber-400/30"
           :placeholder="placeholder"
           @input="scheduleCommit"
           @blur="flush"
