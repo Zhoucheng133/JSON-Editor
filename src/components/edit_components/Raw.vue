@@ -126,11 +126,6 @@ const searchField = StateField.define<{ decorations: DecorationSet; query: strin
 
 
 const searchMatches = computed(() => findMatches(content.value, props.search?.query ?? ''));
-const currentMatchIndex = computed(() => {
-  if (searchMatches.value.length === 0) return -1;
-  const index = props.search?.index ?? 0;
-  return Math.min(Math.max(index, 0), searchMatches.value.length - 1);
-});
 
 watch(
   () => searchMatches.value.length,
